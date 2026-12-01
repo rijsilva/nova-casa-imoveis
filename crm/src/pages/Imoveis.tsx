@@ -1,8 +1,29 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, Plus, Search } from "lucide-react";
+import { Check, Eye, EyeOff, Plus, Search, Share2 } from "lucide-react";
+import { useState } from "react";
 import { Badge, PageHeader, Segmentado, Vazio } from "@/components/ui";
 import { moeda, tempoRelativo } from "@/lib/format";
 import { useStore } from "@/lib/store";
+
+const SITE = "https://imoveisnovacasa.com.br";
+
+function BotaoCompartilhar({ slug, ref: ref_ }: { slug: string; ref: string }) {
+  const [copiado, setCopiado] = useState(false);
+  const url = `${SITE}/imoveis/${slug}`;
+  async function compartilhar(e: React.MouseEvent) {
+    e.preventDefault(); e.stopPropagation();
+    if (navigator.share) { try { await navigator.share({ url, title: ref_ }); } catch { /* cancelado */ } return; }
+    await navigator.clipboard.writeText(url);
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2000);
+  }
+  if (!slug) return null;
+  return (
+    <button onClick={compartilhar} title="Copiar link do site" className="rounded-lg p-1.5 text-ink-400 hover:bg-sand hover:text-brand transition">
+      {copiado ? <Check className="h-4 w-4 text-green-600" /> : <Share2 className="h-4 w-4" />}
+    </button>
+  );
+}
 
 export function Imoveis() {
   const imoveis = useStore((s) => s.imoveis);
@@ -74,7 +95,12 @@ export function Imoveis() {
                       ? <span className="block truncate max-w-[140px]" title={i.proprietarioNome}>{i.proprietarioNome}</span>
                       : <span className="text-ink-400">—</span>}
                   </td>
-                  <td className="td">{i.publicado ? <Badge tom="ok"><Eye className="h-3 w-3" />No site</Badge> : <Badge><EyeOff className="h-3 w-3" />Rascunho</Badge>}</td>
+                  <td className="td">
+                    <div className="flex items-center gap-1">
+                      {i.publicado ? <Badge tom="ok"><Eye className="h-3 w-3" />No site</Badge> : <Badge><EyeOff className="h-3 w-3" />Rascunho</Badge>}
+                      {i.publicado && <BotaoCompartilhar slug={i.slug} ref={i.ref} />}
+                    </div>
+                  </td>
                   <td className="td whitespace-nowrap text-ink-500">{tempoRelativo(i.atualizadoEm)}</td>
                 </tr>
               ))}

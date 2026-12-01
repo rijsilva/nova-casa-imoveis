@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Check, FileClock, Globe, Lock } from "lucide-react";
+import { ArrowLeft, Check, Copy, ExternalLink, FileClock, Globe, Lock } from "lucide-react";
+
+const SITE_URL = "https://imoveisnovacasa.com.br";
 import clsx from "clsx";
 import { DocumentosEditor } from "@/components/DocumentosEditor";
 import { EnderecoForm, enderecoVazio, validarEndereco } from "@/components/EnderecoForm";
@@ -57,6 +59,16 @@ export function ImovelForm() {
   const [tentou, setTentou] = useState(false);
   const [salvo, setSalvo] = useState<null | "rascunho" | "publicado">(null);
   const [salvando, setSalvando] = useState(false);
+  const [linkCopiado, setLinkCopiado] = useState(false);
+
+  const urlSite = imovel.publicado && imovel.slug ? `${SITE_URL}/imoveis/${imovel.slug}` : null;
+  async function copiarLink() {
+    if (!urlSite) return;
+    if (navigator.share) { try { await navigator.share({ url: urlSite, title: imovel.titulo }); } catch { /* cancelado */ } return; }
+    await navigator.clipboard.writeText(urlSite);
+    setLinkCopiado(true);
+    setTimeout(() => setLinkCopiado(false), 2000);
+  }
   const [imovel, setImovel] = useState<Imovel>(() => existente ?? {
     id: novoId(), ref: proximaRef("venda", imoveis), slug: "", titulo: "", finalidade: "venda", tipo: "Apartamento",
     endereco: enderecoVazio(), ocultarEndereco: true, cidade: "", bairro: "",
@@ -124,13 +136,25 @@ export function ImovelForm() {
           </p>
           <h1 className="text-2xl font-bold">{existente ? imovel.titulo || "Imóvel sem título" : "Novo imóvel"}</h1>
         </div>
-        {editar && (
-          <div className="flex items-center gap-2">
-            {salvo && <span className="inline-flex items-center gap-1 text-sm font-medium text-green-600"><Check className="h-4 w-4" /> {salvo === "publicado" ? "Publicado" : "Rascunho salvo"}</span>}
-            {existente && <ExcluirFicha id={imovel.id} nome={imovel.titulo} onExcluir={async () => { const ok = await removerImovel(imovel.id); if (ok) navigate("/imoveis"); return ok; }} />}
-            {botoes}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {urlSite && (
+            <>
+              <a href={urlSite} target="_blank" rel="noopener" className="btn-outline text-xs" title="Abrir no site">
+                <ExternalLink className="h-3.5 w-3.5" /> Ver no site
+              </a>
+              <button type="button" onClick={copiarLink} className="btn-outline text-xs" title="Copiar link">
+                {linkCopiado ? <><Check className="h-3.5 w-3.5 text-green-600" /> Copiado!</> : <><Copy className="h-3.5 w-3.5" /> Copiar link</>}
+              </button>
+            </>
+          )}
+          {editar && (
+            <>
+              {salvo && <span className="inline-flex items-center gap-1 text-sm font-medium text-green-600"><Check className="h-4 w-4" /> {salvo === "publicado" ? "Publicado" : "Rascunho salvo"}</span>}
+              {existente && <ExcluirFicha id={imovel.id} nome={imovel.titulo} onExcluir={async () => { const ok = await removerImovel(imovel.id); if (ok) navigate("/imoveis"); return ok; }} />}
+              {botoes}
+            </>
+          )}
+        </div>
       </div>
 
       <Etapas etapas={ETAPAS} atual={etapa} onIr={ir} erros={erros} mostrarErros={tentou} />
