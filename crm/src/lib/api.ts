@@ -11,7 +11,9 @@ export const AGENCY_ID = import.meta.env.VITE_NOVA_CASA_AGENCY_ID as string;
 // ─── helpers ───────────────────────────────────────────────────────────────
 
 function headers(extra?: Record<string, string>) {
-  return { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", Prefer: "return=representation", ...extra };
+  const token = (() => { try { return sessionStorage.getItem("nc_token"); } catch { return null; } })();
+  const auth = token ? `Bearer ${token}` : `Bearer ${KEY}`;
+  return { apikey: KEY, Authorization: auth, "Content-Type": "application/json", Prefer: "return=representation", ...extra };
 }
 
 async function get<T>(path: string, params = ""): Promise<T[]> {
