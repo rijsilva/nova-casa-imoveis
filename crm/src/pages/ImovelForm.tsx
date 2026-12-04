@@ -59,6 +59,7 @@ export function ImovelForm() {
   const [tentou, setTentou] = useState(false);
   const [salvo, setSalvo] = useState<null | "rascunho" | "publicado">(null);
   const [salvando, setSalvando] = useState(false);
+  const [erroSalvar, setErroSalvar] = useState<string | null>(null);
   const [linkCopiado, setLinkCopiado] = useState(false);
 
   const urlSite = imovel.publicado && imovel.slug ? `${SITE_URL}/imoveis/${imovel.slug}` : null;
@@ -105,12 +106,20 @@ export function ImovelForm() {
       slug: imovel.slug || slugify(`${imovel.titulo}-${imovel.ref}`),
     };
     setSalvando(true);
-    const ok = await upsertImovel(dados);
-    setSalvando(false);
-    if (!ok) return;
-    setImovel(dados);
-    setSalvo(publicar ? "publicado" : "rascunho");
-    if (!existente) navigate(`/imoveis/${imovel.id}`, { replace: true });
+    setErroSalvar(null);
+    try {
+      await upsertImovel(dados);
+      setImovel(dados);
+      setSalvo(publicar ? "publicado" : "rascunho");
+      if (!existente) navigate(`/imoveis/${imovel.id}`, { replace: true });
+    } catch (e) {
+      let msg = String((e as Error).message ?? e);
+      try { const j = JSON.parse(msg); msg = j.message ?? j.hint ?? j.details ?? msg; } catch { /* não era JSON */ }
+      setErroSalvar(msg);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setSalvando(false);
+    }
   }
 
   const botoes = (
@@ -159,6 +168,12 @@ export function ImovelForm() {
 
       <Etapas etapas={ETAPAS} atual={etapa} onIr={ir} erros={erros} mostrarErros={tentou} />
       {tentou && <AlertaErros erros={erros} etapas={ETAPAS} onIr={ir} />}
+      {erroSalvar && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-semibold text-red-700">Erro ao salvar no banco de dados</p>
+          <p className="mt-1 text-xs text-red-600 font-mono break-all">{erroSalvar}</p>
+        </div>
+      )}
 
       <div className="panel p-5 sm:p-6">
         <fieldset disabled={!editar} className="min-w-0">

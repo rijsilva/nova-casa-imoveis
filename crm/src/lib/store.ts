@@ -12,7 +12,7 @@ type Store = {
 
   carregar: () => Promise<void>;
   upsertLead: (lead: Lead) => Promise<void>;
-  upsertImovel: (imovel: Imovel) => Promise<boolean>;
+  upsertImovel: (imovel: Imovel) => Promise<true>;
   removerImovel: (id: string) => Promise<boolean>;
   moverEtapa: (id: string, etapa: EtapaLead) => Promise<void>;
 
@@ -47,22 +47,35 @@ export const useStore = create<Store>((set, get) => ({
   },
 
   upsertLead: async (lead) => {
-    // otimista: atualiza local imediatamente
+    const anterior = get().leads;
     set((s) => ({
       leads: s.leads.some((l) => l.id === lead.id)
         ? s.leads.map((l) => (l.id === lead.id ? lead : l))
         : [lead, ...s.leads],
     }));
-    await salvarLead(lead);
+    try {
+      await salvarLead(lead);
+    } catch (e) {
+      set({ leads: anterior }); // rollback
+      throw e;
+    }
   },
 
   upsertImovel: async (imovel) => {
+    // snapshot para rollback
+    const anterior = get().imoveis;
     set((s) => ({
       imoveis: s.imoveis.some((i) => i.id === imovel.id)
         ? s.imoveis.map((i) => (i.id === imovel.id ? imovel : i))
         : [imovel, ...s.imoveis],
     }));
-    try { await salvarImovel(imovel); return true; } catch { return false; }
+    try {
+      await salvarImovel(imovel);
+      return true;
+    } catch (e) {
+      set({ imoveis: anterior }); // rollback
+      throw e; // propaga a mensagem de erro
+    }
   },
 
   removerImovel: async (id) => {

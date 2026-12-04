@@ -19,6 +19,7 @@ export function LeadDetalhe() {
   const lead = leads.find((l) => l.id === id);
   const [obs, setObs] = useState(lead?.observacoes ?? "");
   const [salvando, setSalvando] = useState(false);
+  const [erroSalvar, setErroSalvar] = useState<string | null>(null);
 
   if (!lead) {
     return (
@@ -29,23 +30,32 @@ export function LeadDetalhe() {
     );
   }
 
+  function trataErro(e: unknown) {
+    let msg = String((e as Error).message ?? e);
+    try { const j = JSON.parse(msg); msg = j.message ?? j.hint ?? j.details ?? msg; } catch { /* não era JSON */ }
+    setErroSalvar(msg);
+  }
+
   async function mudarEtapa(etapa: EtapaLead) {
     setSalvando(true);
-    // TODO: salvar no Supabase
-    upsertLead({ ...lead!, etapa, atualizadoEm: new Date().toISOString() });
-    setSalvando(false);
+    setErroSalvar(null);
+    try { await upsertLead({ ...lead!, etapa, atualizadoEm: new Date().toISOString() }); }
+    catch (e) { trataErro(e); }
+    finally { setSalvando(false); }
   }
 
   async function salvarObs() {
     setSalvando(true);
-    // TODO: salvar no Supabase
-    upsertLead({ ...lead!, observacoes: obs, atualizadoEm: new Date().toISOString() });
-    setSalvando(false);
+    setErroSalvar(null);
+    try { await upsertLead({ ...lead!, observacoes: obs, atualizadoEm: new Date().toISOString() }); }
+    catch (e) { trataErro(e); }
+    finally { setSalvando(false); }
   }
 
   async function atribuir(corretorId: string) {
-    // TODO: salvar no Supabase
-    upsertLead({ ...lead!, corretorId, atualizadoEm: new Date().toISOString() });
+    setErroSalvar(null);
+    try { await upsertLead({ ...lead!, corretorId, atualizadoEm: new Date().toISOString() }); }
+    catch (e) { trataErro(e); }
   }
 
   const etapaAtual = etapas.find((e) => e.id === lead.etapa);
@@ -59,6 +69,12 @@ export function LeadDetalhe() {
       </div>
 
       <PageHeader titulo={lead.nome} descricao={`${canais[lead.canal]} · chegou ${tempoRelativo(lead.criadoEm)}`} />
+      {erroSalvar && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-semibold text-red-700">Erro ao salvar</p>
+          <p className="mt-1 text-xs text-red-600 font-mono break-all">{erroSalvar}</p>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
